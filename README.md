@@ -14,6 +14,9 @@ npm install github:wazootech/hermione#<sha>
 bun add github:wazootech/hermione#<sha>
 ```
 
+npm 12 blocks Git dependencies unless your project's `.npmrc` has
+`allow-git=root`, which allows only the ones in your own `package.json`.
+
 Commit the lockfile. There is no build step: the package is the JavaScript in
 `src/`, with its types beside it. Deno can't install from Git, so import the
 file by URL:
