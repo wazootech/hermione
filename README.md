@@ -4,7 +4,23 @@ Estimates the reading time of a post in Markdown, HTML or plain text. It has no
 dependencies and runs on Node.js 22 or newer, Bun and Deno. Wazoo Technologies
 owns it, and wrote it for the [Wazoo blog](https://blog.wazoo.dev).
 
-It is not on npm yet.
+## Install
+
+Install it from GitHub, pinned to the full SHA of a
+[commit on `main`](https://github.com/wazootech/hermione/commits/main):
+
+```sh
+npm install github:wazootech/hermione#<sha>
+bun add github:wazootech/hermione#<sha>
+```
+
+Commit the lockfile. There is no build step: the package is the JavaScript in
+`src/`, with its types beside it. Deno can't install from Git, so import the
+file by URL:
+
+```ts
+import { readingTime } from "https://raw.githubusercontent.com/wazootech/hermione/<sha>/src/mod.js";
+```
 
 ## Usage
 
@@ -50,10 +66,10 @@ by indenting are counted, and so is the rest of an attribute that contains `>`.
 
 ## Develop
 
-Set up, build and test with [Bun](https://bun.sh) 1.4.5 or newer:
+Set up and test with [Bun](https://bun.sh) 1.4.5 or newer:
 
 ```sh
-bun install && bun run build && bun run ci
+bun install && bun run ci
 ```
 
 ## Name
