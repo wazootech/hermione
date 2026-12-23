@@ -1,0 +1,112 @@
+import { deepStrictEqual, strictEqual, throws } from "node:assert/strict";
+import { describe, it } from "node:test";
+import { DEFAULT_WORDS_PER_MINUTE, readingTime } from "../../src/mod.ts";
+
+/** words counts the words of a text. */
+const words = (text: string) => readingTime(text).words;
+
+describe("minutes", () => {
+  it("rounds up at the default speed", () => {
+    strictEqual(DEFAULT_WORDS_PER_MINUTE, 238);
+    deepStrictEqual(readingTime("one"), { words: 1, minutes: 1 });
+    strictEqual(readingTime("one ".repeat(238)).minutes, 1);
+    strictEqual(readingTime("one ".repeat(239)).minutes, 2);
+  });
+
+  it("uses the given speed", () => {
+    const text = "one ".repeat(300);
+    strictEqual(readingTime(text, { wordsPerMinute: 100 }).minutes, 3);
+    strictEqual(readingTime(text, { wordsPerMinute: undefined }).minutes, 2);
+  });
+
+  it("is zero only without words", () => {
+    for (const text of ["", " \n\t", "🎉 — !", "---\n\n***\n\n___\n"]) {
+      deepStrictEqual(readingTime(text), { words: 0, minutes: 0 }, text);
+    }
+  });
+
+  it("refuses a speed that is not positive and finite", () => {
+    for (const wordsPerMinute of [0, -1, Number.NaN, Infinity]) {
+      throws(() => readingTime("one", { wordsPerMinute }), RangeError);
+    }
+  });
+});
+
+describe("words", () => {
+  it("counts words, numbers and contractions, but not punctuation", () => {
+    strictEqual(words("Don't panic: it costs 3.14, or 1,000 (at most)!"), 9);
+    strictEqual(words("well-known snake_case"), 3);
+  });
+
+  it("counts languages without spaces between words", () => {
+    strictEqual(words("我喜欢读书"), 3);
+    strictEqual(words("สวัสดีครับ"), 2);
+  });
+
+  it("skips frontmatter only when it is closed", () => {
+    strictEqual(words("---\ntitle: A post\n---\none two"), 2);
+    strictEqual(words("\uFEFF---\r\ntitle: A post\r\n---\r\none two"), 2);
+    strictEqual(words("---\none two"), 2);
+    strictEqual(words("one\n\n---\n\ntwo\n\n---\n"), 2);
+  });
+});
+
+describe("Markdown", () => {
+  it("skips fenced code and counts inline code", () => {
+    strictEqual(words("one\n\n```ts\nconst a = 1;\n```\n\ntwo"), 2);
+    strictEqual(words("one\n~~~~\n~~~\ncode\n```\n~~~~\ntwo"), 2);
+    strictEqual(words("> ```\n> code\n> ```\n\nrun `bun test` now"), 4);
+    strictEqual(words("one\n```\ncode to the end"), 1);
+    strictEqual(words("```not a fence```"), 3);
+  });
+
+  it("treats a tag in inline code as text", () => {
+    strictEqual(words("a `<pre>` tag, then `</pre>`"), 5);
+  });
+
+  it("counts link text, but not URLs or image text", () => {
+    strictEqual(words('see [the docs](https://a.example/b_(c) "Title")'), 3);
+    strictEqual(words("see [the docs][ref]\n\n[ref]: https://a.example"), 3);
+    strictEqual(words("one ![alt text](a.png) two"), 2);
+    strictEqual(words("[![alt text](a.png)](https://a.example) one"), 1);
+    strictEqual(words("one <https://a.example/b> https://a.example/c?d=e"), 1);
+  });
+
+  it("ignores emphasis inside a word", () => {
+    strictEqual(words("**w**ord _two_"), 2);
+  });
+});
+
+describe("HTML", () => {
+  it("counts the text and not the tags or attributes", () => {
+    strictEqual(words('<p class="a b">one</p><p>two</p>'), 2);
+    strictEqual(words("one<br/>two <b>w</b>ord <img alt='x y'>"), 3);
+    strictEqual(words("5 < 6 and 7 > 3"), 5);
+  });
+
+  it("skips comments, code blocks, scripts and styles", () => {
+    strictEqual(words("one <!-- a <b>c</b> --> two"), 2);
+    strictEqual(words('<PRE class="a"><code>a b</code></PRE > one'), 1);
+    strictEqual(words("<script>a()</script><style>b{}</style> one"), 1);
+    strictEqual(words("<pre>a</pre> one <pre>b</pre> two"), 2);
+  });
+
+  it("counts the text after a part that is never closed", () => {
+    strictEqual(words("<pre>one two"), 2);
+  });
+
+  it("reads entities", () => {
+    strictEqual(words("don&#39;t don&#x27;t don&rsquo;t"), 3);
+    strictEqual(words("one&nbsp;two &amp; three"), 3);
+    strictEqual(words("one&#9999999;two"), 2);
+  });
+
+  it("gives the same count as the Markdown it came from", () => {
+    const markdown =
+      "# Hi there\n\nRun `a<b>` at [the *docs*](https://a.example).\n\n```\nx y\n```\n";
+    const html =
+      '<h1>Hi there</h1><p>Run <code>a&lt;b&gt;</code> at <a href="https://a.example">the <em>docs</em></a>.</p><pre><code>x y\n</code></pre>';
+    strictEqual(words(markdown), 8);
+    strictEqual(words(html), 8);
+  });
+});
