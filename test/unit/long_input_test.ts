@@ -1,6 +1,6 @@
 import { ok } from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readingTime } from "../../src/mod.ts";
+import { readingTime } from "../../src/mod.js";
 
 const LENGTH = 300_000;
 

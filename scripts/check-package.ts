@@ -1,12 +1,11 @@
 /**
- * check-package installs the published form of this package into an empty
- * project and uses it the way a consumer would: it counts a few small texts on
- * Node.js, Bun and Deno, and the types compile without `skipLibCheck`. The
- * source tests cannot see a missing file or a wrong `exports` path.
+ * check-package installs this package from Git at a full commit SHA, as a
+ * consumer does, and uses it: it counts a few small texts on Node.js, Bun and
+ * Deno, and the types compile without `skipLibCheck`. The source tests cannot
+ * see a file that is missing from the install or a wrong `exports` path.
  *
- * Usage: `bun scripts/check-package.ts [target]`. The target is a tarball path
- * or a registry spec such as `<package name>@<version>`. Without one, it packs
- * the current `dist/`, so run `bun run build` first.
+ * Usage: `bun scripts/check-package.ts [owner/repo#sha]`. Without an argument,
+ * it installs the last commit of this checkout, so commit your changes first.
  */
 import { deepStrictEqual } from "node:assert/strict";
 import {
@@ -20,43 +19,35 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 import { runTool } from "./run-tool.ts";
 
 /** VALUES and TYPES are every name the package must export. */
 const VALUES = ["DEFAULT_WORDS_PER_MINUTE", "readingTime"];
 const TYPES = ["ReadingTime", "ReadingTimeOptions"];
 
-interface Manifest {
-  name: string;
-  version: string;
-}
-
 const repository = resolve(import.meta.dirname, "..");
-const readManifest = (folder: string) =>
-  JSON.parse(readFileSync(join(folder, "package.json"), "utf8")) as Manifest;
-const { name } = readManifest(repository);
-const project = mkdtempSync(join(tmpdir(), "check-package-"));
+const { name } = JSON.parse(
+  readFileSync(join(repository, "package.json"), "utf8"),
+) as { name: string };
+const temporary = mkdtempSync(join(tmpdir(), "check-package-"));
 
-/** installTarget installs the argument, or a fresh pack, into the project. */
-function installTarget(argument: string | undefined): void {
-  let target = argument;
-  if (target === undefined) {
-    const pack = ["pack", "--silent", "--pack-destination", project];
-    target = join(project, runTool(repository, "npm", pack));
-  } else if (!target.startsWith(`${name}@`)) {
-    target = resolve(target);
-  }
+/** installWith installs the target in a new project and returns its folder. */
+function installWith(tool: "npm" | "bun", target: string): string {
+  const project = join(temporary, tool);
+  mkdirSync(project);
   writeFileSync(
     join(project, "package.json"),
     '{"private":true,"type":"module"}',
   );
-  // Without --prefer-online, a retry reuses npm's 5-minute-old listing.
-  const flags = ["--prefer-online", "--no-audit", "--no-fund"];
-  runTool(project, "npm", ["install", ...flags, target]);
+  runTool(project, tool, ["install", target]);
+  const source = join(repository, "scripts/package-probe.mjs");
+  copyFileSync(source, join(project, "probe.mjs"));
+  return project;
 }
 
 /** assertTypes compiles an import of every exported name, with strict settings. */
-function assertTypes(): void {
+function assertTypes(project: string): void {
   writeFileSync(
     join(project, "types.ts"),
     `import type { ${[...VALUES, ...TYPES].join(", ")} } from "${name}";
@@ -72,35 +63,32 @@ export const time: api.ReadingTime = api.readingTime("one", options);
   runTool(project, "deno", ["check", "types.ts"]);
 }
 
-/** probeFromRegistry loads the package through Deno's own npm client. */
-function probeFromRegistry(version: string): string {
-  const empty = join(project, "deno");
-  mkdirSync(empty);
-  copyFileSync(join(project, "probe.mjs"), join(empty, "probe.mjs"));
-  // Deno skips day-old releases by default, and this one is minutes old.
-  const flags =
-    "run --no-config --node-modules-dir=none --minimum-dependency-age=0";
-  const probe = ["probe.mjs", `npm:${name}@${version}`];
-  return runTool(empty, "deno", [...flags.split(" "), ...probe]);
-}
-
 function check(argument: string | undefined): void {
-  installTarget(argument);
-  assertTypes();
+  const target =
+    argument === undefined
+      ? `git+${pathToFileURL(repository)}#${runTool(repository, "git", ["rev-parse", "HEAD"])}`
+      : `github:${argument}`;
+  const withNpm = installWith("npm", target);
+  const withBun = installWith("bun", target);
+  assertTypes(withNpm);
 
-  const source = join(repository, "scripts/package-probe.mjs");
-  copyFileSync(source, join(project, "probe.mjs"));
   const probe = ["probe.mjs", name];
-  const expected = runTool(project, "node", probe);
+  const expected = runTool(withNpm, "node", probe);
   const { exports } = JSON.parse(expected) as { exports: string[] };
   deepStrictEqual(exports, VALUES, "the package's exports changed");
   const seen: Record<string, string> = {
-    bun: runTool(project, "bun", probe),
-    deno: runTool(project, "deno", ["run", ...probe]),
+    bun: runTool(withBun, "bun", probe),
+    deno: runTool(withNpm, "deno", ["run", ...probe]),
   };
-  const { version } = readManifest(join(project, "node_modules", name));
-  if (argument?.startsWith(`${name}@`)) {
-    seen["deno (npm:)"] = probeFromRegistry(version);
+  if (argument !== undefined) {
+    // Deno can't install from Git, so its users import the file by URL.
+    const url = `https://raw.githubusercontent.com/${argument.replace("#", "/")}/src/mod.js`;
+    const flags = ["run", "--no-config", "--allow-import"];
+    seen["deno (URL)"] = runTool(temporary, "deno", [
+      ...flags,
+      join(withNpm, "probe.mjs"),
+      url,
+    ]);
   }
   for (const [runtime, output] of Object.entries(seen)) {
     if (output === expected) continue;
@@ -108,12 +96,12 @@ function check(argument: string | undefined): void {
   }
   console.log(expected);
   console.log(
-    `${name}@${version}: the types compile, and node, ${Object.keys(seen).join(", ")} agree.`,
+    `${target}: the types compile, and node, ${Object.keys(seen).join(", ")} agree.`,
   );
 }
 
 try {
   check(process.argv[2]);
 } finally {
-  rmSync(project, { recursive: true, force: true });
+  rmSync(temporary, { recursive: true, force: true });
 }

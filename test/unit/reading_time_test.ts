@@ -1,6 +1,6 @@
 import { deepStrictEqual, strictEqual, throws } from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_WORDS_PER_MINUTE, readingTime } from "../../src/mod.ts";
+import { DEFAULT_WORDS_PER_MINUTE, readingTime } from "../../src/mod.js";
 
 /** words counts the words of a text. */
 const words = (text: string) => readingTime(text).words;

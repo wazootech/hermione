@@ -8,8 +8,11 @@ const INLINE_TAG =
 /** ANY_TAG matches the other tags, and autolinks such as `<https://a.example>`. */
 const ANY_TAG = /<[/!?]?[a-z][^<>]*>/gi;
 
-/** SKIPPED lists the start and end of the HTML parts whose text is not counted. */
-const SKIPPED: [RegExp, RegExp][] = [
+/**
+ * SKIPPED lists the start and end of the HTML parts whose text is not counted.
+ * @type {[RegExp, RegExp][]}
+ */
+const SKIPPED = [
   [/<!--/g, /-->/g],
   [/<pre(?=[\s>])[^<>]*>/gi, /<\/pre\s*>/gi],
   [/<script(?=[\s>])[^<>]*>/gi, /<\/script\s*>/gi],
@@ -20,8 +23,9 @@ const SKIPPED: [RegExp, RegExp][] = [
  * stripMarkup returns roughly the words a reader sees in Markdown, HTML or
  * plain text, for counting only. It is NOT a sanitizer: its result can still
  * contain HTML, so never put it in a page.
+ * @param {string} text
  */
-export function stripMarkup(text: string): string {
+export function stripMarkup(text) {
   let result = dropFencedCode(dropFrontmatter(text.split(/\r?\n/))).join("\n");
   // Inline code can mention a tag, which is then text and not markup.
   result = result.replace(/`[^`\n]*`/g, (code) => code.replaceAll("<", " "));
@@ -32,15 +36,21 @@ export function stripMarkup(text: string): string {
     .replaceAll("*", "");
 }
 
-/** dropFrontmatter removes a leading block between two `---` lines. */
-function dropFrontmatter(lines: string[]): string[] {
+/**
+ * dropFrontmatter removes a leading block between two `---` lines.
+ * @param {string[]} lines
+ */
+function dropFrontmatter(lines) {
   if (lines[0]?.replace("\uFEFF", "").trimEnd() !== "---") return lines;
   const end = lines.findIndex((line, i) => i > 0 && line.trimEnd() === "---");
   return end === -1 ? lines : lines.slice(end + 1);
 }
 
-/** dropFencedCode removes Markdown code between fences of ``` or ~~~. */
-function dropFencedCode(lines: string[]): string[] {
+/**
+ * dropFencedCode removes Markdown code between fence lines.
+ * @param {string[]} lines
+ */
+function dropFencedCode(lines) {
   let open = "";
   return lines.filter((line) => {
     const [, fence, rest] = /^[ \t>]*(`{3,}|~{3,})([^`]*)$/.exec(line) ?? [];
@@ -51,8 +61,13 @@ function dropFencedCode(lines: string[]): string[] {
   });
 }
 
-/** dropBetween removes each part from `start` to `end`; both need the g flag. */
-function dropBetween(text: string, start: RegExp, end: RegExp): string {
+/**
+ * dropBetween removes each part from `start` to `end`; both need the g flag.
+ * @param {string} text
+ * @param {RegExp} start
+ * @param {RegExp} end
+ */
+function dropBetween(text, start, end) {
   let result = "";
   let position = 0;
   while (true) {
@@ -68,8 +83,11 @@ function dropBetween(text: string, start: RegExp, end: RegExp): string {
   return result + text.slice(position);
 }
 
-/** dropLinkTargets keeps the text of links, and drops URLs and image text. */
-function dropLinkTargets(text: string): string {
+/**
+ * dropLinkTargets keeps the text of links, and drops URLs and image text.
+ * @param {string} text
+ */
+function dropLinkTargets(text) {
   return text
     .replace(/!\[[^[\]]*\]/g, "]")
     .replace(/\]\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)/g, "")
@@ -78,8 +96,11 @@ function dropLinkTargets(text: string): string {
     .replace(/\bhttps?:\/\/[!-;=?-~]*/gi, " ");
 }
 
-/** decode turns an HTML entity into its character, or a space if it is named. */
-function decode(_: string, decimal = "", hex = "", name = ""): string {
+/**
+ * decode turns an HTML entity into its character, or a space if it is named.
+ * @param {string} _
+ */
+function decode(_, decimal = "", hex = "", name = "") {
   if (name !== "") return /^(?:apos|rsquo)$/i.test(name) ? "'" : " ";
   const code = hex === "" ? Number(decimal) : Number.parseInt(hex, 16);
   return code <= 0x10ffff ? String.fromCodePoint(code) : " ";
