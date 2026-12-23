@@ -1,0 +1,35 @@
+import { ok } from "node:assert/strict";
+import { describe, it } from "node:test";
+import { readingTime } from "../../src/mod.ts";
+
+const LENGTH = 300_000;
+
+/** LIMIT is far above the usual time (well under 0.5 s) for a slow machine. */
+const LIMIT = 4000;
+
+/** PIECES are repeated to make each pattern start often and never finish. */
+const PIECES =
+  "< <a <a< <pre <pre> </pre <!-- <script> <style> ` ``` ~~~ [ ![ ]( ](a( ](() ](a(b) ][ [a]: & &# &#x http:// _ * - > a 語 `<"
+    .split(" ")
+    .concat(" ", "\n", "</pre ", "```\n", "---\n", "[a]:\n");
+
+/** PREFIXES open something that the repeated piece then leaves open. */
+const PREFIXES = ["", "](", "![", "<a ", "`", "<pre>", "---\n"];
+
+describe("long input", () => {
+  for (const piece of PIECES) {
+    it(
+      `stays fast for repeated ${JSON.stringify(piece)}`,
+      { timeout: 60_000 },
+      () => {
+        const body = piece.repeat(Math.ceil(LENGTH / piece.length));
+        for (const prefix of PREFIXES) {
+          const start = performance.now();
+          readingTime(prefix + body);
+          const time = performance.now() - start;
+          ok(time < LIMIT, `${JSON.stringify(prefix)}: ${time} ms`);
+        }
+      },
+    );
+  }
+});

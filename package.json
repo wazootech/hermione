@@ -1,0 +1,53 @@
+{
+  "name": "@wazootech/hermione",
+  "version": "0.1.0",
+  "description": "Estimate the reading time of a post in Markdown, HTML or plain text, with no dependencies, on Node.js, Bun and Deno.",
+  "keywords": [
+    "reading-time",
+    "word-count",
+    "markdown",
+    "html",
+    "blog"
+  ],
+  "homepage": "https://github.com/wazootech/hermione#readme",
+  "bugs": "https://github.com/wazootech/hermione/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/hermione.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "lint": "oxlint --deny-warnings",
+    "check": "bun check --no-script",
+    "test": "bun test test/unit/",
+    "build": "tsdown",
+    "check:package": "bun scripts/check-package.ts",
+    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "oxlint": "1.98.0",
+    "tsdown": "0.23.11",
+    "typescript": "7.1.2"
+  }
+}
