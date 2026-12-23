@@ -1,0 +1,68 @@
+# @wazootech/hermione
+
+Estimates the reading time of a post in Markdown, HTML or plain text. It has no
+dependencies and runs on Node.js 22 or newer, Bun and Deno. Wazoo Technologies
+owns it, and wrote it for the [Wazoo blog](https://blog.wazoo.dev).
+
+It is not on npm yet.
+
+## Usage
+
+```ts
+import { readingTime } from "@wazootech/hermione";
+
+const { words, minutes } = readingTime(post);
+const label = `${minutes} min read`;
+
+readingTime(post, { wordsPerMinute: 200 }); // for slower readers
+```
+
+- `words` is the number of words counted.
+- `minutes` is `words / wordsPerMinute`, rounded up to a whole minute. It is `0`
+  only when there are no words.
+- `wordsPerMinute` is 238 by default, exported as `DEFAULT_WORDS_PER_MINUTE`:
+  the average for adults who read English non-fiction silently
+  ([Brysbaert, 2019](https://doi.org/10.1016/j.jml.2019.104047)). Set your own
+  for other languages. A value that is not a positive, finite number throws a
+  `RangeError`.
+
+> [!WARNING]
+> This package only counts words. It does not sanitize HTML or make it safe to
+> show.
+
+## What counts as a word
+
+[`Intl.Segmenter`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter)
+finds the words, so languages without spaces between words, such as Chinese,
+Japanese and Thai, work too. Numbers count; punctuation and emoji don't.
+"Don't" is one word and "well-known" is two.
+
+| Part of the post                                          | Counted |
+| --------------------------------------------------------- | ------- |
+| Text, headings, link text, inline code                    | Yes     |
+| Code blocks: Markdown fences and `<pre>`                  | No      |
+| HTML tags and attributes, comments, `<script>`, `<style>` | No      |
+| URLs, link titles, image text                             | No      |
+| Frontmatter between `---` lines at the start              | No      |
+
+It is an estimate and not a full parser. For example, Markdown code blocks made
+by indenting are counted, and so is the rest of an attribute that contains `>`.
+
+## Develop
+
+Set up, build and test with [Bun](https://bun.sh) 1.4.5 or newer:
+
+```sh
+bun install && bun run build && bun run ci
+```
+
+## Name
+
+Named after
+[Hermione Granger](https://harrypotter.fandom.com/wiki/Hermione_Granger), who
+reads a lot. This project is not affiliated with or endorsed by the owners of
+Harry Potter.
+
+## License
+
+[MIT](LICENSE)
