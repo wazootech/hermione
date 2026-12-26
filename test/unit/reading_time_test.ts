@@ -62,6 +62,15 @@ describe("Markdown", () => {
 
   it("treats a tag in inline code as text", () => {
     strictEqual(words("a `<pre>` tag, then `</pre>`"), 5);
+    strictEqual(words("use ``<script>`` and ``<!-- ` -->`` now"), 4);
+    strictEqual(words("use `<script\nasync>` now"), 4);
+  });
+
+  it("ends inline code at an equal run of backticks in its paragraph", () => {
+    strictEqual(words("a ``b ` <i>`` c"), 4);
+    strictEqual(words("a `b `` <i> c"), 3);
+    strictEqual(words("a `b\n \n<i> c`"), 3);
+    strictEqual(words("a \\` b `<i>` c"), 4);
   });
 
   it("counts link text, but not URLs or image text", () => {
@@ -86,13 +95,65 @@ describe("HTML", () => {
 
   it("skips comments, code blocks, scripts and styles", () => {
     strictEqual(words("one <!-- a <b>c</b> --> two"), 2);
+    strictEqual(words("one<!-- a -->two"), 2);
     strictEqual(words('<PRE class="a"><code>a b</code></PRE > one'), 1);
     strictEqual(words("<script>a()</script><style>b{}</style> one"), 1);
     strictEqual(words("<pre>a</pre> one <pre>b</pre> two"), 2);
   });
 
-  it("counts the text after a part that is never closed", () => {
+  it("hides the paragraph after a comment, script or style that is never closed", () => {
+    strictEqual(words("one <!-- two three"), 1);
+    strictEqual(words("one <script>var a = 1"), 1);
+    strictEqual(words("one <style>b {}"), 1);
+    strictEqual(words("one <!-- a\nb\n \ntwo <!-- c\n\nthree"), 3);
+    strictEqual(words("one <script>a\n\ntwo <style>b\n\nthree"), 3);
+    strictEqual(words("- one\n\n        <!-- a\n\n- two"), 2);
+  });
+
+  it("counts the text after any other part that is never closed", () => {
     strictEqual(words("<pre>one two"), 2);
+    strictEqual(words("one <title> two <p hidden> three"), 3);
+    strictEqual(words("<pre>a</pre> one <pre>two"), 2);
+  });
+
+  it("reads the end of a tag after its quoted attributes", () => {
+    strictEqual(words('<img alt="a > b c d"> one two'), 2);
+    strictEqual(words('<img alt = \'a > "b" <i>c</i>\' title="d > e"> one'), 1);
+    strictEqual(words("<p title=it's>one</p> don't"), 2);
+  });
+
+  it("counts text that only looks like a tag", () => {
+    strictEqual(words("a <b and <i>c</i>"), 4);
+    strictEqual(words("a <b and c"), 4);
+    strictEqual(words('a <b c="d <i>e</i>'), 5);
+    strictEqual(words("a \\<!-- b"), 2);
+  });
+
+  it("reads comments as a browser does", () => {
+    strictEqual(words("<!--> one <!---> two <!-- a --!> three"), 3);
+    strictEqual(words('<!-- "a > b" <script> --> one'), 1);
+  });
+
+  it("skips scripts and styles that contain markup", () => {
+    strictEqual(words('<script>if (a<b) c("<p>d</p><!--")</script > one'), 1);
+    strictEqual(words("<STYLE>/* <p>a */</STYLE> one"), 1);
+    strictEqual(words('one <script src="a.js"/> two'), 2);
+  });
+
+  it("skips elements that a reader does not see", () => {
+    strictEqual(words("<svg><title>Logo mark</title></svg> one"), 1);
+    strictEqual(words("<svg><desc>a b</desc><text>one</text></svg>"), 1);
+    strictEqual(words("<svg><metadata>a</metadata></svg> one"), 1);
+    strictEqual(words("<noscript>enable js</noscript> one"), 1);
+    strictEqual(words("<template><p>a</p></template> one"), 1);
+  });
+
+  it("skips elements with the hidden attribute", () => {
+    strictEqual(words("<p hidden>secret words</p> one"), 1);
+    strictEqual(words('<div id="a" hidden="">b<div>c</div>d</div> one'), 1);
+    strictEqual(words("one<span hidden>a</span>two"), 2);
+    strictEqual(words('<p class="a hidden" data-hidden>one</p>'), 1);
+    strictEqual(words("<input hidden> one <br hidden/> two"), 2);
   });
 
   it("reads entities", () => {
