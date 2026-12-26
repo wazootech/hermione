@@ -1,23 +1,7 @@
+import { stripHtml } from "./strip-html.js";
+
 // Every pattern here must take time in proportion to the length of the text,
 // even on input made to slow it down: test/unit/long_input_test.ts checks that.
-
-/** INLINE_TAG matches tags that can sit inside a word, as in `<b>w</b>ord`. */
-const INLINE_TAG =
-  /<\/?(?:a|abbr|b|code|del|em|i|ins|kbd|mark|s|small|span|strong|sub|sup|u|wbr)(?=[\s/>])[^<>]*>/gi;
-
-/** ANY_TAG matches the other tags, and autolinks such as `<https://a.example>`. */
-const ANY_TAG = /<[/!?]?[a-z][^<>]*>/gi;
-
-/**
- * SKIPPED lists the start and end of the HTML parts whose text is not counted.
- * @type {[RegExp, RegExp][]}
- */
-const SKIPPED = [
-  [/<!--/g, /-->/g],
-  [/<pre(?=[\s>])[^<>]*>/gi, /<\/pre\s*>/gi],
-  [/<script(?=[\s>])[^<>]*>/gi, /<\/script\s*>/gi],
-  [/<style(?=[\s>])[^<>]*>/gi, /<\/style\s*>/gi],
-];
 
 /**
  * stripMarkup returns roughly the words a reader sees in Markdown, HTML or
@@ -27,11 +11,11 @@ const SKIPPED = [
  */
 export function stripMarkup(text) {
   let result = dropFencedCode(dropFrontmatter(text.split(/\r?\n/))).join("\n");
-  // Inline code can mention a tag, which is then text and not markup.
-  result = result.replace(/`[^`\n]*`/g, (code) => code.replaceAll("<", " "));
-  for (const [start, end] of SKIPPED) result = dropBetween(result, start, end);
-  result = result.replace(INLINE_TAG, "").replace(ANY_TAG, " ");
-  return dropLinkTargets(result)
+  // Inline code and `\<` can mention a tag, which is then text and not markup.
+  result = result.replace(/`[^`\n]*`|\\</g, (code) =>
+    code.replaceAll("<", " "),
+  );
+  return dropLinkTargets(stripHtml(result))
     .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z][a-z\d]{1,30}));/gi, decode)
     .replaceAll("*", "");
 }
@@ -59,28 +43,6 @@ function dropFencedCode(lines) {
     else if (fence.startsWith(open) && rest.trim() === "") open = "";
     return false;
   });
-}
-
-/**
- * dropBetween removes each part from `start` to `end`; both need the g flag.
- * @param {string} text
- * @param {RegExp} start
- * @param {RegExp} end
- */
-function dropBetween(text, start, end) {
-  let result = "";
-  let position = 0;
-  while (true) {
-    start.lastIndex = position;
-    const opening = start.exec(text);
-    if (opening === null) break;
-    end.lastIndex = start.lastIndex;
-    // Without an end here, no later start has one either.
-    if (end.exec(text) === null) break;
-    result += `${text.slice(position, opening.index)} `;
-    position = end.lastIndex;
-  }
-  return result + text.slice(position);
 }
 
 /**

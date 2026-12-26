@@ -61,11 +61,15 @@ Japanese and Thai, work too. Numbers count; punctuation and emoji don't.
 | Text, headings, link text, inline code                    | Yes     |
 | Code blocks: Markdown fences and `<pre>`                  | No      |
 | HTML tags and attributes, comments, `<script>`, `<style>` | No      |
+| HTML that is not shown: `hidden`, `<noscript>`, `<title>` | No      |
 | URLs, link titles, image text                             | No      |
 | Frontmatter between `---` lines at the start              | No      |
 
+A comment, `<script>` or `<style>` that is never closed hides the rest of the
+post, as it does in a browser. After any other unclosed tag, the text is counted.
+
 It is an estimate and not a full parser. For example, Markdown code blocks made
-by indenting are counted, and so is the rest of an attribute that contains `>`.
+by indenting are counted, and so is text that only CSS hides.
 
 ## Develop
 

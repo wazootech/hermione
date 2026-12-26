@@ -11,10 +11,22 @@ const LIMIT = 4000;
 const PIECES =
   "< <a <a< <pre <pre> </pre <!-- <script> <style> ` ``` ~~~ [ ![ ]( ](a( ](() ](a(b) ][ [a]: & &# &#x http:// _ * - > a 語 `<"
     .split(" ")
+    .concat('<a b="', `<a b="' c='" d="`, "<p hidden>", "<p hidden></p>")
+    .concat("</script ", "<title><i>", "= ", "\\<")
     .concat(" ", "\n", "</pre ", "```\n", "---\n", "[a]:\n");
 
 /** PREFIXES open something that the repeated piece then leaves open. */
-const PREFIXES = ["", "](", "![", "<a ", "`", "<pre>", "---\n"];
+const PREFIXES = [
+  "",
+  "](",
+  "![",
+  "<a ",
+  '<a b="',
+  "`",
+  "<pre>",
+  "<script>",
+  "---\n",
+];
 
 describe("long input", () => {
   for (const piece of PIECES) {
