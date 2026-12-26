@@ -1,4 +1,5 @@
 import { escapeInlineCode } from "./inline-code.js";
+import { dropModules } from "./mdx-code.js";
 import {
   dropFencedCode,
   dropFrontmatter,
@@ -14,27 +15,31 @@ import { stripHtml } from "./strip-html.js";
  * plain text, for counting only. It is NOT a sanitizer: its result can still
  * contain HTML, so never put it in a page.
  * @param {string} text
+ * @param {boolean} mdx says that the text is MDX, which has no indented code.
  */
-export function stripMarkup(text) {
+export function stripMarkup(text, mdx) {
   const lines = dropFencedCode(dropFrontmatter(text.split(/\r?\n/)));
-  // Inline code and `\<` can mention a tag, a footnote or math, which is then
-  // text and not markup.
-  const result = escapeInlineCode(
-    dropIndentedCode(lines).join("\n"),
-    /<|\[\^|\$\$/g,
-  ).replace(/\\</g, " ");
-  return dropLinkTargets(stripHtml(dropMath(result)))
+  // Inline code, `\<` and `\{` can mention a tag, a footnote, math or an MDX
+  // expression, which is then text and not markup.
+  const markup = mdx ? /<|\[\^|\$\$|\{/g : /<|\[\^|\$\$/g;
+  const body = (mdx ? lines : dropIndentedCode(lines)).join("\n");
+  const result = dropMath(
+    escapeInlineCode(body, markup).replace(/\\[<{]/g, " "),
+    mdx,
+  );
+  return dropLinkTargets(stripHtml(mdx ? dropModules(result) : result, mdx))
     .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z][a-z\d]{1,30}));/gi, decode)
     .replaceAll("*", "");
 }
 
 /**
  * dropMath removes math between two `$$`. A blank line in between means that
- * the first one was only text.
+ * the first one was only text. In MDX, `$${` is a dollar sign and an expression.
  * @param {string} text
+ * @param {boolean} mdx
  */
-function dropMath(text) {
-  const parts = text.split(/(?<!\$)\$\$(?!\$)/);
+function dropMath(text, mdx) {
+  const parts = text.split(mdx ? /(?<!\$)\$\$(?![${])/ : /(?<!\$)\$\$(?!\$)/);
   let result = parts[0];
   for (let i = 1; i < parts.length; i++) {
     if (i + 1 < parts.length && !/\n[ \t]*\n/.test(parts[i])) i++;

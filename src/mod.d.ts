@@ -9,6 +9,11 @@ export declare const DEFAULT_WORDS_PER_MINUTE = 238;
 export interface ReadingTimeOptions {
   /** wordsPerMinute is the reading speed. The default is 238. */
   wordsPerMinute?: number;
+  /**
+   * mdx says that the text is MDX: its imports, exports and `{…}` expressions
+   * are then not counted. The default is false.
+   */
+  mdx?: boolean;
 }
 
 /** ReadingTime is the size of a text and how long it takes to read. */

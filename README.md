@@ -34,6 +34,7 @@ const { words, minutes } = readingTime(post);
 const label = `${minutes} min read`;
 
 readingTime(post, { wordsPerMinute: 200 }); // for slower readers
+readingTime(post, { mdx: true }); // for an .mdx file
 ```
 
 - `words` is the number of words counted.
@@ -44,6 +45,9 @@ readingTime(post, { wordsPerMinute: 200 }); // for slower readers
   ([Brysbaert, 2019](https://doi.org/10.1016/j.jml.2019.104047)). Set your own
   for other languages. A value that is not a positive, finite number throws a
   `RangeError`.
+- `mdx` is `false` by default. Set it for MDX, and imports, exports, comments and
+  `{…}` expressions are not counted. Text inside components is. It is an option
+  because a line of plain Markdown can start with "import" too.
 
 > [!WARNING]
 > This package only counts words. It does not sanitize HTML or make it safe to
@@ -76,6 +80,8 @@ after a list item, a footnote or an HTML tag, and at the start of the post.
 
 It is an estimate and not a full parser. For example, indented code inside a list
 is counted, and so are math between single `$` and text that only CSS hides.
+In MDX, a regular expression with an unmatched bracket or quote, such as `/[{]/`,
+can make the code after it count as text.
 
 ## Develop
 

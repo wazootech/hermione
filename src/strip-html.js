@@ -1,8 +1,13 @@
+import { createCodeEnd } from "./mdx-code.js";
+
 // Like every pattern in strip-markup.js, this must take time in proportion to
 // the length of the text: test/unit/long_input_test.ts checks that.
 
 /** OPENING matches the start of a comment, a tag or an autolink. */
 const OPENING = /<(?:!--|([/!?]?)([a-z][^\s/<>]*))/gi;
+
+/** MDX_OPENING also matches the start of a `{…}` expression. */
+const MDX_OPENING = new RegExp(`${OPENING.source}|\\{`, "gi");
 
 /** INLINE is the tags that can sit inside a word, as in `<b>w</b>ord`. */
 const INLINE = new Set(
@@ -30,11 +35,13 @@ const RAW = new Map([
 
 /**
  * stripHtml removes tags, comments and the text that a reader does not see. It
- * is NOT a sanitizer: its result can still contain HTML.
+ * is NOT a sanitizer: its result can still contain HTML. With `mdx`, it also
+ * removes `{…}` expressions, and `<Title>` is a component and not `<title>`.
  * @param {string} text
+ * @param {boolean} mdx
  */
-export function stripHtml(text) {
-  const tokens = tokenize(text);
+export function stripHtml(text, mdx) {
+  const tokens = tokenize(text, mdx);
   matchEnds(tokens);
   let result = "";
   for (let i = 0; i < tokens.length; i++) {
@@ -50,17 +57,26 @@ export function stripHtml(text) {
  * tokenize splits the text at its tags. Comments, scripts and styles leave a
  * space; one that is never closed hides the rest of its paragraph.
  * @param {string} text
+ * @param {boolean} mdx
  */
-function tokenize(text) {
+function tokenize(text, mdx) {
   const findHiddenEnd = createFindHiddenEnd(text);
+  const codeEnd = mdx ? createCodeEnd(text) : undefined;
   /** @type {Token[]} */
   const tokens = [];
   let position = 0;
   while (true) {
-    const opening = find(OPENING, text, position);
+    const opening = find(mdx ? MDX_OPENING : OPENING, text, position);
     if (opening === null) break;
     tokens.push({ text: text.slice(position, opening.index) });
-    const [, mark, name] = opening;
+    if (codeEnd && opening[0] === "{") {
+      const end = codeEnd(opening.index);
+      tokens.push({ text: " " });
+      position = end === -1 ? opening.index + 1 : end;
+      continue;
+    }
+    const [, mark, written] = opening;
+    const name = mdx ? written : written?.toLowerCase();
     if (name === undefined) {
       // From the first "-", because `<!-->` is a whole comment.
       position = findHiddenEnd(COMMENT_END, opening.index + 2);
@@ -68,15 +84,15 @@ function tokenize(text) {
       continue;
     }
     const start = opening.index + opening[0].length;
-    const { end, attributes } = scanTag(text, start);
+    const { end, attributes } = scanTag(text, start, codeEnd);
     position = end;
     if (attributes === undefined) {
       tokens.push({ text: text.slice(opening.index, end) });
       continue;
     }
-    const tag = toToken(mark, name.toLowerCase(), attributes);
+    const tag = toToken(mark, name, attributes);
     tokens.push(tag);
-    const raw = tag.close === false && RAW.get(name.toLowerCase());
+    const raw = tag.close === false && RAW.get(name);
     if (raw) position = findHiddenEnd(raw, end);
   }
   tokens.push({ text: text.slice(position) });
@@ -104,21 +120,27 @@ function createFindHiddenEnd(text) {
 
 /**
  * scanTag reads from after a tag's name to after its `>`, and returns the
- * attributes without their quoted values. If it is not a tag after all, there
+ * attributes without the text of their values. If it is not a tag after all, there
  * are no attributes, and `end` is where to look for the next one.
  * @param {string} text
  * @param {number} position
+ * @param {import("./mdx-code.js").CodeEnd} [codeEnd] is given only for MDX.
  * @returns {{ end: number, attributes?: string }}
  */
-function scanTag(text, position) {
+function scanTag(text, position, codeEnd) {
   let attributes = "";
   while (true) {
-    const stop = find(/[<>]|=\s*["']/g, text, position);
+    const stop = find(/[<>{]|=\s*["']/g, text, position);
     if (stop === null) return { end: text.length };
     if (stop[0] === "<") return { end: stop.index };
     attributes += text.slice(position, stop.index);
     const end = stop.index + stop[0].length;
     if (stop[0] === ">") return { end, attributes };
+    if (stop[0] === "{") {
+      attributes += "{}";
+      position = Math.max(end, codeEnd?.(stop.index) ?? end);
+      continue;
+    }
     const quote = text.indexOf(stop[0].slice(-1), end);
     if (quote === -1) return { end };
     attributes += '=""';
@@ -138,7 +160,8 @@ function toToken(mark, name, attributes) {
   const text = INLINE.has(name) ? "" : " ";
   if (mark === "/") return { text, name, close: true };
   if (mark !== "" || attributes.endsWith("/")) return { text };
-  const skip = SKIPPED.has(name) || /\shidden(?=[\s=]|$)/i.test(attributes);
+  const skip =
+    SKIPPED.has(name) || /\shidden(?=\s|=(?!\{)|$)/i.test(attributes);
   return { text: skip ? " " : text, name, close: false, skip };
 }
 

@@ -15,6 +15,8 @@ const PIECES =
     .concat("` `` ", "`` ` ``` ", "`a\n\n", "<!--\n\n", "<script>\n\n")
     .concat("$$ ", "$$$a", "$$a\n\n", "[^", "[^a]: ", "+++\n")
     .concat("    a\n\n", "- a\n\n    b\n", "\n \n")
+    .concat("{ ", "{ '", "'\\'", "`\\`", "{`", "{/*", "/* ", "// ", "<A b={")
+    .concat("import a\n\n", "import {\n\n", "export (\n\n")
     .concat("</script ", "<title><i>", "= ", "\\<")
     .concat(" ", "\n", "</pre ", "```\n", "---\n", "[a]:\n");
 
@@ -28,6 +30,8 @@ const PREFIXES = [
   "`",
   "<pre>",
   "<script>",
+  "{",
+  "export (",
   "---\n",
 ];
 
@@ -41,6 +45,7 @@ describe("long input", () => {
         for (const prefix of PREFIXES) {
           const start = performance.now();
           readingTime(prefix + body);
+          readingTime(prefix + body, { mdx: true });
           const time = performance.now() - start;
           ok(time < LIMIT, `${JSON.stringify(prefix)}: ${time} ms`);
         }
