@@ -13,6 +13,8 @@ const PIECES =
     .split(" ")
     .concat('<a b="', `<a b="' c='" d="`, "<p hidden>", "<p hidden></p>")
     .concat("` `` ", "`` ` ``` ", "`a\n\n", "<!--\n\n", "<script>\n\n")
+    .concat("$$ ", "$$$a", "$$a\n\n", "[^", "[^a]: ", "+++\n")
+    .concat("    a\n\n", "- a\n\n    b\n", "\n \n")
     .concat("</script ", "<title><i>", "= ", "\\<")
     .concat(" ", "\n", "</pre ", "```\n", "---\n", "[a]:\n");
 

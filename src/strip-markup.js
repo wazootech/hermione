@@ -1,4 +1,9 @@
 import { escapeInlineCode } from "./inline-code.js";
+import {
+  dropFencedCode,
+  dropFrontmatter,
+  dropIndentedCode,
+} from "./strip-blocks.js";
 import { stripHtml } from "./strip-html.js";
 
 // Every pattern here must take time in proportion to the length of the text,
@@ -12,40 +17,35 @@ import { stripHtml } from "./strip-html.js";
  */
 export function stripMarkup(text) {
   const lines = dropFencedCode(dropFrontmatter(text.split(/\r?\n/)));
-  // Inline code and `\<` can mention a tag, which is then text and not markup.
-  const result = escapeInlineCode(lines.join("\n"), /</g).replace(/\\</g, " ");
-  return dropLinkTargets(stripHtml(result))
+  // Inline code and `\<` can mention a tag, a footnote or math, which is then
+  // text and not markup.
+  const result = escapeInlineCode(
+    dropIndentedCode(lines).join("\n"),
+    /<|\[\^|\$\$/g,
+  ).replace(/\\</g, " ");
+  return dropLinkTargets(stripHtml(dropMath(result)))
     .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z][a-z\d]{1,30}));/gi, decode)
     .replaceAll("*", "");
 }
 
 /**
- * dropFrontmatter removes a leading block between two `---` lines.
- * @param {string[]} lines
+ * dropMath removes math between two `$$`. A blank line in between means that
+ * the first one was only text.
+ * @param {string} text
  */
-function dropFrontmatter(lines) {
-  if (lines[0]?.replace("\uFEFF", "").trimEnd() !== "---") return lines;
-  const end = lines.findIndex((line, i) => i > 0 && line.trimEnd() === "---");
-  return end === -1 ? lines : lines.slice(end + 1);
+function dropMath(text) {
+  const parts = text.split(/(?<!\$)\$\$(?!\$)/);
+  let result = parts[0];
+  for (let i = 1; i < parts.length; i++) {
+    if (i + 1 < parts.length && !/\n[ \t]*\n/.test(parts[i])) i++;
+    result += ` ${parts[i]}`;
+  }
+  return result;
 }
 
 /**
- * dropFencedCode removes Markdown code between fence lines.
- * @param {string[]} lines
- */
-function dropFencedCode(lines) {
-  let open = "";
-  return lines.filter((line) => {
-    const [, fence, rest] = /^[ \t>]*(`{3,}|~{3,})([^`]*)$/.exec(line) ?? [];
-    if (fence === undefined || rest === undefined) return open === "";
-    if (open === "") open = fence;
-    else if (fence.startsWith(open) && rest.trim() === "") open = "";
-    return false;
-  });
-}
-
-/**
- * dropLinkTargets keeps the text of links, and drops URLs and image text.
+ * dropLinkTargets keeps the text of links and footnotes, and drops URLs, image
+ * text and footnote markers.
  * @param {string} text
  */
 function dropLinkTargets(text) {
@@ -53,6 +53,7 @@ function dropLinkTargets(text) {
     .replace(/!\[[^[\]]*\]/g, "]")
     .replace(/\]\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)/g, "")
     .replace(/\]\[[^[\]\n]*\]/g, "")
+    .replace(/\[\^[^\s[\]]+\]/g, " ")
     .replace(/^ {0,3}\[(?!\^)[^[\]\n]+\]:[^\n]*$/gm, "")
     .replace(/\bhttps?:\/\/[!-;=?-~]*/gi, " ");
 }
