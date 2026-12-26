@@ -14,6 +14,9 @@ const INLINE = new Set(
 /** SKIPPED is the elements whose text is code or is not shown to a reader. */
 const SKIPPED = new Set("pre noscript template title desc metadata".split(" "));
 
+/** COMMENT_END matches the place after a comment. */
+const COMMENT_END = /(?<=--!?>)/g;
+
 /** RAW is the end tags of the elements that contain no tags of their own. */
 const RAW = new Map([
   ["script", /<\/script(?=[\s/>])/gi],
@@ -45,10 +48,11 @@ export function stripHtml(text) {
 
 /**
  * tokenize splits the text at its tags. Comments, scripts and styles leave a
- * space; one that is never closed hides the rest, as it does in a browser.
+ * space; one that is never closed hides the rest of its paragraph.
  * @param {string} text
  */
 function tokenize(text) {
+  const findHiddenEnd = createFindHiddenEnd(text);
   /** @type {Token[]} */
   const tokens = [];
   let position = 0;
@@ -59,10 +63,8 @@ function tokenize(text) {
     const [, mark, name] = opening;
     if (name === undefined) {
       // From the first "-", because `<!-->` is a whole comment.
-      const end = find(/--!?>/g, text, opening.index + 2);
+      position = findHiddenEnd(COMMENT_END, opening.index + 2);
       tokens.push({ text: " " });
-      if (end === null) return tokens;
-      position = end.index + end[0].length;
       continue;
     }
     const start = opening.index + opening[0].length;
@@ -75,13 +77,29 @@ function tokenize(text) {
     const tag = toToken(mark, name.toLowerCase(), attributes);
     tokens.push(tag);
     const raw = tag.close === false && RAW.get(name.toLowerCase());
-    if (!raw) continue;
-    const rawEnd = find(raw, text, end);
-    if (rawEnd === null) return tokens;
-    position = rawEnd.index;
+    if (raw) position = findHiddenEnd(raw, end);
   }
   tokens.push({ text: text.slice(position) });
   return tokens;
+}
+
+/**
+ * createFindHiddenEnd makes the function that finds where hidden text ends: at
+ * the end that the pattern matches or, without one, at the next blank line. It
+ * remembers which ends are missing, so it looks for each only once.
+ * @param {string} text
+ */
+function createFindHiddenEnd(text) {
+  /** @type {Set<RegExp>} */
+  const missing = new Set();
+  return (/** @type {RegExp} */ pattern, /** @type {number} */ position) => {
+    if (!missing.has(pattern)) {
+      const end = find(pattern, text, position);
+      if (end !== null) return end.index;
+      missing.add(pattern);
+    }
+    return find(/\n[ \t]*\n/g, text, position)?.index ?? text.length;
+  };
 }
 
 /**

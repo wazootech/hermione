@@ -65,8 +65,9 @@ Japanese and Thai, work too. Numbers count; punctuation and emoji don't.
 | URLs, link titles, image text                             | No      |
 | Frontmatter between `---` lines at the start              | No      |
 
-A comment, `<script>` or `<style>` that is never closed hides the rest of the
-post, as it does in a browser. After any other unclosed tag, the text is counted.
+A comment, `<script>` or `<style>` that is never closed hides the text up to the
+next blank line. A browser would hide the rest of the post, but one stray tag
+should not lose it all. After any other unclosed tag, the text is counted.
 
 It is an estimate and not a full parser. For example, Markdown code blocks made
 by indenting are counted, and so is text that only CSS hides.

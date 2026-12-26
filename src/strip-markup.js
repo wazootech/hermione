@@ -1,3 +1,4 @@
+import { escapeInlineCode } from "./inline-code.js";
 import { stripHtml } from "./strip-html.js";
 
 // Every pattern here must take time in proportion to the length of the text,
@@ -10,11 +11,9 @@ import { stripHtml } from "./strip-html.js";
  * @param {string} text
  */
 export function stripMarkup(text) {
-  let result = dropFencedCode(dropFrontmatter(text.split(/\r?\n/))).join("\n");
+  const lines = dropFencedCode(dropFrontmatter(text.split(/\r?\n/)));
   // Inline code and `\<` can mention a tag, which is then text and not markup.
-  result = result.replace(/`[^`\n]*`|\\</g, (code) =>
-    code.replaceAll("<", " "),
-  );
+  const result = escapeInlineCode(lines.join("\n"), /</g).replace(/\\</g, " ");
   return dropLinkTargets(stripHtml(result))
     .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z][a-z\d]{1,30}));/gi, decode)
     .replaceAll("*", "");

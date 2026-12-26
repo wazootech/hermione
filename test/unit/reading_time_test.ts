@@ -62,6 +62,15 @@ describe("Markdown", () => {
 
   it("treats a tag in inline code as text", () => {
     strictEqual(words("a `<pre>` tag, then `</pre>`"), 5);
+    strictEqual(words("use ``<script>`` and ``<!-- ` -->`` now"), 4);
+    strictEqual(words("use `<script\nasync>` now"), 4);
+  });
+
+  it("ends inline code at an equal run of backticks in its paragraph", () => {
+    strictEqual(words("a ``b ` <i>`` c"), 4);
+    strictEqual(words("a `b `` <i> c"), 3);
+    strictEqual(words("a `b\n \n<i> c`"), 3);
+    strictEqual(words("a \\` b `<i>` c"), 4);
   });
 
   it("counts link text, but not URLs or image text", () => {
@@ -92,10 +101,13 @@ describe("HTML", () => {
     strictEqual(words("<pre>a</pre> one <pre>b</pre> two"), 2);
   });
 
-  it("hides the text after a comment, script or style that is never closed", () => {
+  it("hides the paragraph after a comment, script or style that is never closed", () => {
     strictEqual(words("one <!-- two three"), 1);
     strictEqual(words("one <script>var a = 1"), 1);
     strictEqual(words("one <style>b {}"), 1);
+    strictEqual(words("one <!-- a\nb\n \ntwo <!-- c\n\nthree"), 3);
+    strictEqual(words("one <script>a\n\ntwo <style>b\n\nthree"), 3);
+    strictEqual(words("- one\n\n        <!-- a\n\n- two"), 2);
   });
 
   it("counts the text after any other part that is never closed", () => {

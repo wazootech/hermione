@@ -12,6 +12,7 @@ const PIECES =
   "< <a <a< <pre <pre> </pre <!-- <script> <style> ` ``` ~~~ [ ![ ]( ](a( ](() ](a(b) ][ [a]: & &# &#x http:// _ * - > a 語 `<"
     .split(" ")
     .concat('<a b="', `<a b="' c='" d="`, "<p hidden>", "<p hidden></p>")
+    .concat("` `` ", "`` ` ``` ", "`a\n\n", "<!--\n\n", "<script>\n\n")
     .concat("</script ", "<title><i>", "= ", "\\<")
     .concat(" ", "\n", "</pre ", "```\n", "---\n", "[a]:\n");
 
