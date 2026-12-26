@@ -115,6 +115,8 @@ describe("Markdown", () => {
     strictEqual(words("one\n    two\n    three"), 3);
     strictEqual(words("one\n\n   two"), 2);
     strictEqual(words("- one\n\n    two\n\n    - three\n\n        four"), 4);
+    strictEqual(words("- a\n\n  b\n\n    - c d\n    - e\n\nf"), 6);
+    strictEqual(words("1. a\n\n   b\n\n    c\n\nd"), 5);
     strictEqual(words("zero\n\n1. one\nlazy\n\n    two"), 5);
     strictEqual(words("one[^1]\n\n[^1]: two\n\n    three"), 3);
     strictEqual(words("one\n\n<div>\n\n    <p>two</p>\n\n    three</div>"), 3);

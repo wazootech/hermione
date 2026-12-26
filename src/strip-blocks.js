@@ -32,8 +32,8 @@ export function dropFencedCode(lines) {
 /**
  * dropIndentedCode removes lines that are code because they are indented by
  * four spaces or a tab. When indented lines could be prose, it keeps them:
- * after a list item, a footnote or HTML, and before the first line that is not
- * indented.
+ * after a list item, a footnote or HTML, up to a blank line and a line that is
+ * not indented at all, and at the start of the text.
  * @param {string[]} lines
  */
 export function dropIndentedCode(lines) {
@@ -48,7 +48,7 @@ export function dropIndentedCode(lines) {
     if (/^(?: {4}| {0,3}\t)/.test(line)) {
       if (canStart && !inContainer) return false;
     } else if (CONTAINER.test(line)) inContainer = true;
-    else if (canStart) inContainer = false;
+    else if (canStart && !line.startsWith(" ")) inContainer = false;
     canStart = false;
     return true;
   });
