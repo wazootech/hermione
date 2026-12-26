@@ -15,11 +15,11 @@ export const DEFAULT_WORDS_PER_MINUTE = 238;
  * @type {typeof import("./mod.d.ts").readingTime}
  */
 export const readingTime = (text, options = {}) => {
-  const { wordsPerMinute = DEFAULT_WORDS_PER_MINUTE } = options;
+  const { wordsPerMinute = DEFAULT_WORDS_PER_MINUTE, mdx = false } = options;
   if (!Number.isFinite(wordsPerMinute) || wordsPerMinute <= 0) {
     throw new RangeError("wordsPerMinute must be a positive, finite number");
   }
-  const words = countWords(stripMarkup(text));
+  const words = countWords(stripMarkup(text, mdx));
   return { words, minutes: Math.ceil(words / wordsPerMinute) };
 };
 
