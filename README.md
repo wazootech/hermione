@@ -59,18 +59,23 @@ Japanese and Thai, work too. Numbers count; punctuation and emoji don't.
 | Part of the post                                          | Counted |
 | --------------------------------------------------------- | ------- |
 | Text, headings, link text, inline code                    | Yes     |
-| Code blocks: Markdown fences and `<pre>`                  | No      |
+| Code blocks: fenced, indented and `<pre>`                 | No      |
+| Math between `$$`, footnote markers such as `[^1]`        | No      |
 | HTML tags and attributes, comments, `<script>`, `<style>` | No      |
 | HTML that is not shown: `hidden`, `<noscript>`, `<title>` | No      |
 | URLs, link titles, image text                             | No      |
-| Frontmatter between `---` lines at the start              | No      |
+| Frontmatter between `---` or `+++` lines at the start     | No      |
 
 A comment, `<script>` or `<style>` that is never closed hides the text up to the
 next blank line. A browser would hide the rest of the post, but one stray tag
 should not lose it all. After any other unclosed tag, the text is counted.
 
-It is an estimate and not a full parser. For example, Markdown code blocks made
-by indenting are counted, and so is text that only CSS hides.
+As in Markdown, lines indented by four spaces or a tab are code when they come
+after a blank line, also in plain text. They are counted where they can be prose:
+after a list item, a footnote or an HTML tag, and at the start of the post.
+
+It is an estimate and not a full parser. For example, indented code inside a list
+is counted, and so are math between single `$` and text that only CSS hides.
 
 ## Develop
 

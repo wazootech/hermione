@@ -81,6 +81,46 @@ describe("Markdown", () => {
     strictEqual(words("one <https://a.example/b> https://a.example/c?d=e"), 1);
   });
 
+  it("skips TOML frontmatter only when it is closed", () => {
+    strictEqual(words('+++\ntitle = "a"\ndraft = false\n+++\none'), 1);
+    strictEqual(words("+++\none two"), 2);
+    strictEqual(words("+++\none\n---\ntwo"), 2);
+  });
+
+  it("skips footnote markers and counts the footnotes", () => {
+    strictEqual(words("one[^1]\n\n[^1]: note"), 2);
+    strictEqual(words("one[^a-note], two[^2]"), 2);
+    strictEqual(words("run `[^a-z]` now"), 4);
+  });
+
+  it("skips math between double dollar signs", () => {
+    strictEqual(words("one $$x^2 + y$$"), 1);
+    strictEqual(words("one\n\n$$\na < b\nc > d\n$$\n\ntwo $$e$$ three"), 3);
+    strictEqual(words("one $$ two"), 2);
+    strictEqual(words("one $$ two three"), 3);
+    strictEqual(words("one $$ two\n \nthree $$x$$ four"), 4);
+    strictEqual(words("one $$ two\n\nthree $$x$$ four"), 4);
+    strictEqual(words("one $$$ two $$$ three $5 `$$` four `$$`"), 5);
+  });
+
+  it("skips code made by indenting", () => {
+    strictEqual(words("one\n\n    const a = 1;\n\ntwo"), 2);
+    strictEqual(words("one\n\n    a\n\n\tb\n  \tc\ntwo"), 2);
+    strictEqual(words("one\n\n    a\n  \n    b\n\n12. two\n\n    three"), 4);
+    strictEqual(words("- a\n\none\n\n    b\n"), 2);
+    strictEqual(words("**one**\n\n    a\n\n2.5 two\n\n    b\n"), 3);
+  });
+
+  it("counts indented text that is not code", () => {
+    strictEqual(words("one\n    two\n    three"), 3);
+    strictEqual(words("one\n\n   two"), 2);
+    strictEqual(words("- one\n\n    two\n\n    - three\n\n        four"), 4);
+    strictEqual(words("zero\n\n1. one\nlazy\n\n    two"), 5);
+    strictEqual(words("one[^1]\n\n[^1]: two\n\n    three"), 3);
+    strictEqual(words("one\n\n<div>\n\n    <p>two</p>\n\n    three</div>"), 3);
+    strictEqual(words("\n    one\n\n    two\n"), 2);
+  });
+
   it("ignores emphasis inside a word", () => {
     strictEqual(words("**w**ord _two_"), 2);
   });
